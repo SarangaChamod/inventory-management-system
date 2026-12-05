@@ -7,7 +7,7 @@
 
 - **Last updated:** 2026-12-05 by Codex
 - **Status:** Active development
-- **Current focus:** Publish to ECR with a dedicated IAM user access key, without activating AWS advanced features; credentials setup pending.
+- **Current focus:** Upgrade vulnerable libraries to Spring Boot 4.0.10 / Framework 7.0.11, verify scans, and publish to ECR without advanced-feature activation.
 
 ---
 
@@ -37,7 +37,7 @@ AWS EC2 with Docker, database on Amazon RDS PostgreSQL. No frontend. See `PROJEC
 | R13 | GitHub Actions `devsecops.yml` | High | Done (not run yet) | needs GitHub remote |
 
 ## 3. Technology Stack & Architecture
-- **Languages / frameworks:** Java 17, Spring Boot 3.3.5 (Web, Data JPA, Validation, Actuator), springdoc-openapi 2.6.0
+- **Languages / frameworks:** Java 17, Spring Boot 4.0.10 (Web MVC, Data JPA, Validation, Actuator), Framework 7.0.11, springdoc-openapi 3.0.3; Tomcat 11.0.29 and PostgreSQL JDBC 42.7.15
 - **Runtime / platform:** Docker (eclipse-temurin:17-jre-alpine) on AWS EC2
 - **Data storage:** PostgreSQL 16 (Amazon RDS in prod; docker-compose locally; H2 PostgreSQL-mode in tests)
 - **Key libraries / services:** Flyway (schema), Hikari, JUnit 5, Mockito, MockMvc; GitHub Actions, Gitleaks, Trivy, GHCR
@@ -78,7 +78,7 @@ EEI6369/                      (= store-management-api project root)
 
 ## 6. Tasks
 ### Ongoing
-- ECR access-key workflow implemented and actionlint validation passed; IAM publisher user/key and GitHub secrets must be configured before end-to-end publishing verification.
+- IAM user github-ecr-publisher, approved inline policy GitHubEcrPublisherPolicy, and approved access key configured; both GitHub Secrets confirmed by name. Run 47548972518 passes build/tests/SonarCloud/settings check/image build, but Trivy blocks vulnerable dependencies before AWS authentication. Dependency upgrades needed; ECR upload and AWS credential validity remain unverified. No credential values recorded in project files.
 
 ### Pending
 - [ ] Run `docker compose up --build` once Docker Desktop is running; verify health + Swagger (Docker daemon was not running 2026-11-16)
@@ -97,6 +97,7 @@ EEI6369/                      (= store-management-api project root)
 ## 7. Known Issues & Bugs
 | ID | Issue | Severity | Status | Notes / workaround |
 |---|---|---|---|---|
+| I7 | Trivy blocks container publishing due to vulnerable application libraries | High | Open | Run 47548972518: Spring Boot 3.3.5, Framework 6.1.14, Tomcat, PostgreSQL 42.7.4 and other dependencies flagged. Includes spring-webmvc CVE-2026-47884 (scanner lists 7.0.9 fix). Requires dependency compatibility review; scan remains enforced. AWS login skipped after failed scan. |
 | I1 | Docker image / compose not yet run locally | Medium | Open | Docker Desktop daemon not running; CI smoke test also covers it |
 | I2 | No authentication on API | Low | Accepted | Not in requirements; documented in README |
 | I3 | Initial commit blocked: no git identity | Medium | Fixed | Repo-local identity set: Saranga Chamod + GitHub noreply email (keeps personal email private) |
@@ -117,13 +118,14 @@ EEI6369/                      (= store-management-api project root)
 | 2026-11-16 | CI publishes image to GHCR using GITHUB_TOKEN | No extra secrets needed; EC2 can `docker pull` | Docker Hub / ECR |
 
 ## 9. Discussions & Requirement Changes
+- 2026-12-05: User authorised upgrading vulnerable dependencies and rerunning CI until ECR publishing succeeds. Boot 4 migration needed because Framework 6.x patches for CVE-2026-47884 are enterprise-only; Framework 7.0.9+ is OSS. Java 17 retained. Tests adapted to modular starters, MockitoBean, and Jackson 3; validation and query APIs updated.
 - 2026-12-05: User declined advanced AWS feature activation and requested an alternate ECR publishing method. Use dedicated IAM user credentials, repository-scoped ECR permissions, and GitHub Secrets; do not activate advanced features.
 - 2026-11-16: Project folder created; no details provided yet.
 - 2026-11-16: User supplied full requirements (Store Management REST API spec, see PROJECT_CONTEXT.md). Deadline not given.
 
 ## 10. Next Steps & Priorities
 1. Start Docker Desktop and run `docker compose up --build -d`; check `/actuator/health` and Swagger UI
-2. Follow docs/ecr-publishing.md to configure the dedicated IAM publisher and GitHub Secrets, then run the updated workflow on main; do not activate advanced features
+2. Upgrade vulnerable application dependencies identified by Trivy, then rerun publishing and verify AWS login/ECR upload; user and GitHub Secrets setup are complete. Do not activate advanced features.
 3. Provision RDS + EC2 and deploy (README section "AWS deployment considerations")
 
 ## 11. Git & GitHub

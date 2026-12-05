@@ -31,11 +31,11 @@ Changes: [`CHANGELOG.md`](CHANGELOG.md)
 | Area | Technology |
 |---|---|
 | Language | Java 17 |
-| Framework | Spring Boot 3.3.5 (Web, Data JPA, Validation, Actuator) |
+| Framework | Spring Boot 4.0.10 (Web MVC, Data JPA, Validation, Actuator), Spring Framework 7.0.11 |
 | Build | Maven (the `./mvnw` wrapper is included, so a local Maven install is optional) |
 | Database | PostgreSQL 16 (Amazon RDS in production) |
 | Schema migrations | Flyway. Hibernate only **validates** the schema |
-| API docs | springdoc-openapi 2.6 (Swagger UI) |
+| API docs | springdoc-openapi 3.0.3 (Swagger UI) |
 | Tests | JUnit 5, Mockito, Spring MockMvc, H2 (PostgreSQL mode) |
 | Container | Docker multi-stage build, `eclipse-temurin:17-jre-alpine`, non-root user |
 | CI/CD | GitHub Actions: Maven tests, SonarCloud quality gate, Trivy image scan, Amazon ECR publish |

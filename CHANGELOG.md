@@ -21,6 +21,7 @@ Record only verified changes. Detailed progress and session notes live in `.plan
   - Maven wrapper (`mvnw`, `mvnw.cmd`, Maven 3.9.9).
 
 ### Changed
+- Upgraded to Spring Boot 4.0.10 / Spring Framework 7.0.11, Tomcat 11.0.29, PostgreSQL JDBC 42.7.15, and springdoc 3.0.3 to replace vulnerable dependencies while retaining Java 17. Adapted validation, query, JSON configuration, and test APIs; all 63 tests and additional timestamp compatibility checks pass locally (2026-12-05). Container scan/publish verification pending.
 - Switched ECR publishing from OIDC to dedicated IAM user credentials in GitHub Secrets; removed OIDC diagnostics and token permission, added configuration/account checks and manual workflow runs. Added a repository-scoped IAM policy and setup guide (2026-12-05). Workflow validated with actionlint; publishing awaits credentials.
 
 ### Fixed

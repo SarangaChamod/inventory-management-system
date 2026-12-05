@@ -38,7 +38,7 @@ public class ProductService {
      * Both filters are case-insensitive; blank values are ignored.
      */
     public List<ProductResponse> getProducts(String name, String category) {
-        Specification<Product> spec = Specification.where(null);
+        Specification<Product> spec = Specification.unrestricted();
         if (StringUtils.hasText(name)) {
             spec = spec.and(ProductSpecifications.nameContains(name.trim()));
         }

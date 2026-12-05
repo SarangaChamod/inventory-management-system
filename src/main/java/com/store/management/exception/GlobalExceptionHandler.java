@@ -75,7 +75,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleMethodValidation(HandlerMethodValidationException ex,
                                                                    HttpServletRequest request) {
         Map<String, String> errors = new LinkedHashMap<>();
-        ex.getAllValidationResults().forEach(result -> {
+        ex.getParameterValidationResults().forEach(result -> {
             String name = result.getMethodParameter().getParameterName();
             result.getResolvableErrors().forEach(e -> errors.putIfAbsent(
                     name == null ? "parameter" : name, e.getDefaultMessage()));
