@@ -7,7 +7,7 @@
 
 - **Last updated:** 2026-12-05 by Codex
 - **Status:** Active development
-- **Current focus:** SonarCloud/build/test pass; ECR publishing blocked by AWS OIDC token validation (run 47513063335).
+- **Current focus:** Publish to ECR with a dedicated IAM user access key, without activating AWS advanced features; credentials setup pending.
 
 ---
 
@@ -78,7 +78,7 @@ EEI6369/                      (= store-management-api project root)
 
 ## 6. Tasks
 ### Ongoing
-- Resolve AWS OIDC identity-provider validation before ECR publishing; workflow corrections verified up to AWS authentication.
+- ECR access-key workflow implemented and actionlint validation passed; IAM publisher user/key and GitHub secrets must be configured before end-to-end publishing verification.
 
 ### Pending
 - [ ] Run `docker compose up --build` once Docker Desktop is running; verify health + Swagger (Docker daemon was not running 2026-11-16)
@@ -102,7 +102,7 @@ EEI6369/                      (= store-management-api project root)
 | I3 | Initial commit blocked: no git identity | Medium | Fixed | Repo-local identity set: Saranga Chamod + GitHub noreply email (keeps personal email private) |
 | I4 | SonarCloud quality gate rejects workflow-wide OIDC write permission | Medium | Fixed | d1b14e6: Actions run 47512668395 build/tests and SonarCloud gate pass; security rating restored to 1. |
 | I5 | AWS publishing region missing and registry account incorrect | Medium | Configuration fixed; ECR execution blocked by I6 | GitHub has no AWS_REGION. AWS console verifies ECR repository inventory-management-system in ap-southeast-2; 24d8c95 uses that default and derives registry from login-ecr output. |
-| I6 | AWS rejects GitHub OIDC token | High | Open | Run 47513063335: Could not assume role with OIDC: The web identity token provided could not be validated. Role trust observed in AWS names the correct main branch and sts.amazonaws.com audience. Check identity-provider registration and AWS_ROLE_ARN setting; secret value cannot be read back. No AWS access policies changed. |
+| I6 | AWS rejects GitHub OIDC token | High | Open; account activation needed | Run 47513756534 diagnostics confirm immutable subject IDs. User copied GitHub-masked repository name (literal ***) into StringEquals trust condition; corrected JSON prepared in docs/aws-oidc-trust-policy.json, not applied. AWS Identity Providers console explicitly reports Feature unavailable, activate advanced features; provider cannot be verified/registered under current account restrictions. Account owner must review activation consequences and correct provider/trust before rerun. No AWS access policies or account plan changed. |
 
 ## 8. Technical Decisions
 | Date | Decision | Reason | Alternatives considered |
@@ -117,12 +117,13 @@ EEI6369/                      (= store-management-api project root)
 | 2026-11-16 | CI publishes image to GHCR using GITHUB_TOKEN | No extra secrets needed; EC2 can `docker pull` | Docker Hub / ECR |
 
 ## 9. Discussions & Requirement Changes
+- 2026-12-05: User declined advanced AWS feature activation and requested an alternate ECR publishing method. Use dedicated IAM user credentials, repository-scoped ECR permissions, and GitHub Secrets; do not activate advanced features.
 - 2026-11-16: Project folder created; no details provided yet.
 - 2026-11-16: User supplied full requirements (Store Management REST API spec, see PROJECT_CONTEXT.md). Deadline not given.
 
 ## 10. Next Steps & Priorities
 1. Start Docker Desktop and run `docker compose up --build -d`; check `/actuator/health` and Swagger UI
-2. Correct AWS OIDC identity-provider validation / verify AWS_ROLE_ARN, then rerun DevSecOps publishing; build/tests/SonarCloud already pass
+2. Follow docs/ecr-publishing.md to configure the dedicated IAM publisher and GitHub Secrets, then run the updated workflow on main; do not activate advanced features
 3. Provision RDS + EC2 and deploy (README section "AWS deployment considerations")
 
 ## 11. Git & GitHub
@@ -135,12 +136,15 @@ EEI6369/                      (= store-management-api project root)
 - **Last synced implementation commit:** 24d8c95 (2026-12-05); workflow fixes pushed to origin/main
 
 ## 12. Related Documentation
+- `docs/ecr-publishing.md`: setup for ECR publishing with access keys and no advanced-feature activation
+- `docs/ecr-publisher-policy.json`: permissions scoped to the verified ECR repository
 - `README.md`: setup, commands, API reference, health, testing, CI, AWS deployment
 - `PROJECT_CONTEXT.md`: purpose, scope, constraints
 - `CHANGELOG.md`: verified changes
 
 ## 13. Session Log
 <!-- Newest first. One short entry per working session. Older entries go to .plan-archive.md -->
+- **2026-12-05, Codex (ECR alternative):** replaced role/OIDC authentication with explicit GitHub access-key secrets; removed OIDC debug step/token permission; added missing-secret errors, expected-account check, manual trigger, and least-privilege ECR policy/setup guide. Image scan remains mandatory and precedes AWS credential configuration. actionlint passed; JSON policy parsed successfully. Keys are not present in source and AWS account settings were not changed. Publishing awaits user credential setup.
 - **2026-12-05, Codex:** fixed sole SonarCloud vulnerability githubactions:S8233 by restricting OIDC write permission to AWS job (d1b14e6); build/tests/gate pass. Fixed missing region (verified ap-southeast-2 in AWS console) and mismatched hardcoded registry account using ECR login output (24d8c95). Both pushed to main under standing authorisation. Latest run 47513063335 passes build/tests/SonarCloud but AWS login fails with web identity token validation error; role trust correctly names repo/main and sts.amazonaws.com. Publishing not verified; needs AWS identity-provider / role-secret check. No AWS access policies changed. Current pipeline uses SonarCloud + ECR, superseding original GHCR design.
 - **2026-11-16, Claude Opus 5.5:** user deleted old repo + .git and recreated GitHub repo; set repo-local identity again, committed "first commit" (121f3fb) without Claude co-author, pushed main | result: push OK | next: check Actions run, docker compose test, AWS deploy
 - **2026-11-16, Claude Opus 5.5:** set repo-local git identity (noreply email), initial commit edc3f50, added origin SarangaChamod/inventory-management-system, pushed main | result: push OK; Actions status not checked (repo not publicly readable, gh not logged in) | next: check Actions run, docker compose test, AWS deploy

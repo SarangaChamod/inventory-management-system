@@ -38,7 +38,7 @@ Changes: [`CHANGELOG.md`](CHANGELOG.md)
 | API docs | springdoc-openapi 2.6 (Swagger UI) |
 | Tests | JUnit 5, Mockito, Spring MockMvc, H2 (PostgreSQL mode) |
 | Container | Docker multi-stage build, `eclipse-temurin:17-jre-alpine`, non-root user |
-| CI/CD | GitHub Actions: Gitleaks, Trivy, Maven tests, image scan, smoke test, GHCR publish |
+| CI/CD | GitHub Actions: Maven tests, SonarCloud quality gate, Trivy image scan, Amazon ECR publish |
 
 ## Architecture
 
@@ -281,11 +281,13 @@ The Docker smoke test in CI checks the image against real PostgreSQL.
 
 `.github/workflows/devsecops.yml` runs on pushes and pull requests to `main`:
 
-1. **Secret scan:** Gitleaks over the full Git history.
-2. **Build & test:** `mvn verify` on Java 17. Test reports and the jar are uploaded as artifacts.
-3. **Dependency & config scan:** Trivy filesystem scan (vulnerable dependencies, Dockerfile misconfigurations, secrets). Fails on fixable CRITICAL/HIGH findings.
-4. **Docker:** builds the image, scans it with Trivy, then smoke-tests it against a PostgreSQL container until `/actuator/health` is `UP`.
-5. **Publish** (pushes to `main` only): pushes `ghcr.io/<owner>/store-management-api:latest` and `:sha-<commit>` to GitHub Container Registry using the built-in `GITHUB_TOKEN`, so no extra secrets are needed.
+1. **Build & test:** `mvn clean verify` on Java 17.
+2. **SonarCloud:** analyzes the project and enforces its quality gate.
+3. **Docker:** builds the image and scans it with Trivy; fixable CRITICAL/HIGH findings block publishing.
+4. **Publish** (pushes or manual runs on `main` only): authenticates with a dedicated IAM user's access key stored in GitHub Secrets and pushes the commit-SHA-tagged image to Amazon ECR. OIDC and AWS advanced features are not required.
+
+Complete the [ECR publishing setup](docs/ecr-publishing.md) before running the
+publishing job. It lists the required secrets and a repository-scoped IAM policy.
 
 ## AWS deployment considerations
 
@@ -306,14 +308,14 @@ Internet ─► [Security group: 80/443 or 8080] ─► EC2 (Docker: store-manag
 **2. EC2**
 - Amazon Linux 2023. Install Docker: `sudo dnf install -y docker && sudo systemctl enable --now docker && sudo usermod -aG docker ec2-user`.
 - EC2 security group: SSH 22 from **your IP only**, and app port 8080 (or 80/443 behind a load balancer or reverse proxy).
-- Get the image: either `docker pull ghcr.io/<owner>/store-management-api:latest` (log in to GHCR first if the package is private), or clone the repo and run `docker build`.
+- Get the image from `967618591010.dkr.ecr.ap-southeast-2.amazonaws.com/inventory-management-system:<commit-sha>` after ECR login using the EC2 IAM role, or clone the repo and run `docker build`.
 
 **3. Run the container**
 ```bash
 docker run -d --name store-api -p 8080:8080 --restart unless-stopped \
   -e DB_HOST=<rds-endpoint>.rds.amazonaws.com -e DB_PORT=5432 -e DB_NAME=storedb \
   -e DB_USERNAME=<user> -e DB_PASSWORD=<password> \
-  ghcr.io/<owner>/store-management-api:latest
+  967618591010.dkr.ecr.ap-southeast-2.amazonaws.com/inventory-management-system:<commit-sha>
 curl http://localhost:8080/actuator/health     # expect "db": {"status": "UP"}
 ```
 To keep the password out of shell history, use `--env-file /etc/store-api.env` (owned by root, `chmod 600`).

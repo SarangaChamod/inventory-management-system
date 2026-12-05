@@ -21,6 +21,7 @@ Record only verified changes. Detailed progress and session notes live in `.plan
   - Maven wrapper (`mvnw`, `mvnw.cmd`, Maven 3.9.9).
 
 ### Changed
+- Switched ECR publishing from OIDC to dedicated IAM user credentials in GitHub Secrets; removed OIDC diagnostics and token permission, added configuration/account checks and manual workflow runs. Added a repository-scoped IAM policy and setup guide (2026-12-05). Workflow validated with actionlint; publishing awaits credentials.
 
 ### Fixed
 - Defaulted AWS publishing to the verified ECR region (`ap-southeast-2`) when no region setting exists, and derived the registry from ECR login instead of a mismatched hardcoded account (2026-12-05).
