@@ -78,7 +78,7 @@ EEI6369/                      (= store-management-api project root)
 
 ## 6. Tasks
 ### Ongoing
-- Security upgrade a4778f4: 63 tests pass; Trivy rootfs Java scan has zero fixable HIGH/CRITICAL findings. Run 47550105255 stopped at SonarCloud because no coverage report existed (0% new coverage). Added JaCoCo prepare-agent/report and explicit XML import; local verify passes 63 tests, 236/275 lines covered. Updated vulnerable Sonar scan action to pinned v6 (fd88b7d). Rerun pending; AWS credentials/permissions already configured.
+- Security upgrade a4778f4: 63 tests pass; Trivy Java scan has zero fixable HIGH/CRITICAL findings. Coverage fix 980ba22 passes SonarCloud in run 47550568332; Docker stage fails resolving Boot parent from Maven Central despite runner Maven success. Added pinned artifact upload/download and Docker ci target to package exact tested JAR without container Maven downloads. Default local source-build target retained. Publishing rerun pending; AWS credentials/permissions already configured.
 
 ### Pending
 - [ ] Run `docker compose up --build` once Docker Desktop is running; verify health + Swagger (Docker daemon was not running 2026-11-16)

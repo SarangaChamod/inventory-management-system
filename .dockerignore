@@ -5,7 +5,8 @@
 .idea
 .vscode
 *.iml
-target
+target/*
+!target/store-management-api.jar
 logs
 tmp
 temp

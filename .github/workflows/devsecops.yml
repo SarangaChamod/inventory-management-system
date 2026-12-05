@@ -65,6 +65,14 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
+      - name: Save Tested Application
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tested-application
+          path: target/store-management-api.jar
+          if-no-files-found: error
+          retention-days: 1
+
   docker-security-publish:
     name: Docker Build, Trivy Scan and ECR Push
     runs-on: ubuntu-latest
@@ -103,9 +111,15 @@ jobs:
       - name: Checkout Source Code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
+      - name: Restore Tested Application
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: tested-application
+          path: target
+
       - name: Build Docker Image
         run: |
-          docker build -t $ECR_REPOSITORY:${GITHUB_SHA} .
+          docker build --target ci -t $ECR_REPOSITORY:${GITHUB_SHA} .
 
       - name: Scan Docker Image with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25

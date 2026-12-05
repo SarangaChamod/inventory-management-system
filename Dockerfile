@@ -14,7 +14,7 @@ RUN mvn -B -q package -DskipTests \
     && cp target/store-management-api.jar /workspace/app.jar
 
 # ---------- Stage 2: minimal JRE 17 runtime ----------
-FROM eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:17-jre-alpine AS runtime-base
 
 LABEL org.opencontainers.image.title="store-management-api" \
       org.opencontainers.image.description="Store Management REST API (Spring Boot)"
@@ -22,8 +22,6 @@ LABEL org.opencontainers.image.title="store-management-api" \
 # Run as an unprivileged, non-root user
 RUN addgroup -S app && adduser -S -G app -H -s /sbin/nologin app
 WORKDIR /app
-
-COPY --from=build --chown=app:app /workspace/app.jar /app/app.jar
 
 USER app
 
@@ -37,3 +35,11 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
     CMD wget -q -O /dev/null http://127.0.0.1:8080/actuator/health || exit 1
 
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
+
+# CI packages the exact artifact that passed tests and the quality gate.
+FROM runtime-base AS ci
+COPY --chown=app:app target/store-management-api.jar /app/app.jar
+
+# Default local build still compiles the application in the Maven stage.
+FROM runtime-base AS runtime
+COPY --from=build --chown=app:app /workspace/app.jar /app/app.jar
