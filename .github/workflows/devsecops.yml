@@ -39,6 +39,13 @@ jobs:
           args: >
             -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
             -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+      
+      - name: Check Sonar Report
+        if: always()
+        run: |
+          echo "Checking SonarCloud report..."
+          ls -la .scannerwork/ || true
+          find . -name "report-task.txt" || true
 
       - name: SonarCloud Quality Gate
         uses: SonarSource/sonarqube-quality-gate-action@7a5fffe8e523c40e0c740b6bc2712ab503e52efa
