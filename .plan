@@ -78,7 +78,7 @@ EEI6369/                      (= store-management-api project root)
 
 ## 6. Tasks
 ### Ongoing
-- Security upgrade a4778f4: 63 tests pass; Trivy Java scan has zero fixable HIGH/CRITICAL findings. Coverage fix 980ba22 passes SonarCloud in run 47550568332; Docker stage fails resolving Boot parent from Maven Central despite runner Maven success. Added pinned artifact upload/download and Docker ci target to package exact tested JAR without container Maven downloads. Default local source-build target retained. Publishing rerun pending; AWS credentials/permissions already configured.
+- Security upgrade and coverage tests pass; Java Trivy scan clean. Artifact handoff 37e3543 packages tested JAR successfully in run 47551031089. Full image Trivy flags 9 HIGH Alpine findings (BusyBox 1.37.0-r31 -> r32; OpenSSL 3.5.9-r1 -> 3.5.10-r0). Added apk upgrade --no-cache to runtime base; rerun pending. Gate remains enforced; AWS credentials/permissions already configured.
 
 ### Pending
 - [ ] Run `docker compose up --build` once Docker Desktop is running; verify health + Swagger (Docker daemon was not running 2026-11-16)

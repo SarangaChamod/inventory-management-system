@@ -20,7 +20,8 @@ LABEL org.opencontainers.image.title="store-management-api" \
       org.opencontainers.image.description="Store Management REST API (Spring Boot)"
 
 # Run as an unprivileged, non-root user
-RUN addgroup -S app && adduser -S -G app -H -s /sbin/nologin app
+RUN apk upgrade --no-cache \
+    && addgroup -S app && adduser -S -G app -H -s /sbin/nologin app
 WORKDIR /app
 
 USER app
