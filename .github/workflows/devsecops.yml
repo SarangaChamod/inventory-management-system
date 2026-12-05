@@ -11,6 +11,7 @@ permissions:
 
 jobs:
 
+  # JOB 1: Build, Test and SonarCloud Analysis
   build-test-scan:
     name: Build, Test and SonarCloud
     runs-on: ubuntu-latest
@@ -39,22 +40,32 @@ jobs:
           args: >
             -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
             -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
-      
-      - name: Check Sonar Report
+
+      # Diagnostic step: verify SonarCloud report generation
+      - name: Verify SonarCloud Report
         if: always()
         run: |
           echo "Checking SonarCloud report..."
-          ls -la .scannerwork/ || true
-          find . -name "report-task.txt" || true
 
-      - name: SonarQube Quality Gate
+          if [ -f ".scannerwork/report-task.txt" ]; then
+            echo "SonarCloud report found!"
+            cat .scannerwork/report-task.txt
+          else
+            echo "ERROR: SonarCloud report not found!"
+            echo "Searching for report-task.txt..."
+            find . -name "report-task.txt" -type f || true
+            exit 1
+          fi
+
+      - name: SonarCloud Quality Gate
         uses: SonarSource/sonarqube-quality-gate-action@7a5fffe8e523c40e0c740b6bc2712ab503e52efa
         with:
-          scanMetadataReportFile: target/sonar/report-task.txt
+          scanMetadataReportFile: .scannerwork/report-task.txt
           pollingTimeoutSec: 300
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
+  # JOB 2: Docker Build, Trivy Scan and ECR Push
   docker-security-publish:
     name: Docker Scan and ECR Push
     needs: build-test-scan
@@ -65,23 +76,6 @@ jobs:
       id-token: write
 
     steps:
-      - name: Debug GitHub OIDC Claims
-        shell: bash
-        run: |
-          TOKEN=$(curl -sS \
-            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
-            | jq -r '.value')
-
-          PAYLOAD=$(echo "$TOKEN" | cut -d '.' -f2 | tr '_-' '/+' | base64 -d 2>/dev/null)
-
-          echo "$PAYLOAD" | jq '{
-            iss,
-            aud,
-            sub,
-            repository,
-            ref
-          }'
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
@@ -122,4 +116,3 @@ jobs:
         run: |
           docker push \
             $REGISTRY/$REPOSITORY:$IMAGE_TAG
-      
