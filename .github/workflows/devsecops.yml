@@ -75,9 +75,8 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     env:
-      AWS_REGION: ${{ secrets.AWS_REGION }}
+      AWS_REGION: ${{ vars.AWS_REGION || secrets.AWS_REGION || 'ap-southeast-2' }}
       ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
-      AWS_ACCOUNT_ID: '533267378728'
 
     steps:
       - name: Checkout Source Code
@@ -108,17 +107,23 @@ jobs:
           severity: 'CRITICAL,HIGH'
 
       - name: Tag Docker Image for ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
         run: |
           docker tag \
             $ECR_REPOSITORY:${GITHUB_SHA} \
-            $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPOSITORY:${GITHUB_SHA}
+            $ECR_REGISTRY/$ECR_REPOSITORY:${GITHUB_SHA}
 
       - name: Push Docker Image to Amazon ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
         run: |
           docker push \
-            $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPOSITORY:${GITHUB_SHA}
+            $ECR_REGISTRY/$ECR_REPOSITORY:${GITHUB_SHA}
 
       - name: Display Published Image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
         run: |
           echo "Docker image successfully pushed:"
-          echo "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPOSITORY:${GITHUB_SHA}"
+          echo "$ECR_REGISTRY/$ECR_REPOSITORY:${GITHUB_SHA}"

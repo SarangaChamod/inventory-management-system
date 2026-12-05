@@ -78,7 +78,7 @@ EEI6369/                      (= store-management-api project root)
 
 ## 6. Tasks
 ### Ongoing
-- Limit OIDC write permission to the AWS publishing job (SonarCloud githubactions:S8233); verify and push to main under standing authorisation, then monitor Actions.
+- SonarCloud fix verified in Actions; fix missing AWS region and incorrect hardcoded registry account, then monitor publishing.
 
 ### Pending
 - [ ] Run `docker compose up --build` once Docker Desktop is running; verify health + Swagger (Docker daemon was not running 2026-11-16)
@@ -98,7 +98,8 @@ EEI6369/                      (= store-management-api project root)
 | I1 | Docker image / compose not yet run locally | Medium | Open | Docker Desktop daemon not running; CI smoke test also covers it |
 | I2 | No authentication on API | Low | Accepted | Not in requirements; documented in README |
 | I3 | Initial commit blocked: no git identity | Medium | Fixed | Repo-local identity set: Saranga Chamod + GitHub noreply email (keeps personal email private) |
-| I4 | SonarCloud quality gate rejects workflow-wide OIDC write permission | Medium | Fix implemented; CI verification pending | API confirms sole failed condition is new_security_rating=3; issue githubactions:S8233 at devsecops.yml:14. Moved id-token: write to docker-security-publish only. |
+| I4 | SonarCloud quality gate rejects workflow-wide OIDC write permission | Medium | Fixed | d1b14e6: Actions run 47512668395 build/tests and SonarCloud gate pass; security rating restored to 1. |
+| I5 | AWS publishing region missing and registry account incorrect | Medium | Fix implemented; CI verification pending | GitHub secrets/variables have no AWS_REGION. AWS console verifies ECR repository inventory-management-system in ap-southeast-2; use that default and derive registry from login-ecr output. |
 
 ## 8. Technical Decisions
 | Date | Decision | Reason | Alternatives considered |

@@ -23,4 +23,5 @@ Record only verified changes. Detailed progress and session notes live in `.plan
 ### Changed
 
 ### Fixed
+- Defaulted AWS publishing to the verified ECR region (`ap-southeast-2`) when no region setting exists, and derived the registry from ECR login instead of a mismatched hardcoded account (2026-12-05).
 - Limited GitHub Actions OIDC write permission to the AWS publishing job to address SonarCloud security rule `githubactions:S8233` (2026-12-05).
