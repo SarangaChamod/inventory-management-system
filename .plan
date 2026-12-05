@@ -78,7 +78,7 @@ EEI6369/                      (= store-management-api project root)
 
 ## 6. Tasks
 ### Ongoing
-- IAM user github-ecr-publisher, approved inline policy GitHubEcrPublisherPolicy, and approved access key configured; both GitHub Secrets confirmed by name. Run 47548972518 passes build/tests/SonarCloud/settings check/image build, but Trivy blocks vulnerable dependencies before AWS authentication. Dependency upgrades needed; ECR upload and AWS credential validity remain unverified. No credential values recorded in project files.
+- Security upgrade a4778f4: 63 tests pass; Trivy rootfs Java scan has zero fixable HIGH/CRITICAL findings. Run 47550105255 stopped at SonarCloud because no coverage report existed (0% new coverage). Added JaCoCo prepare-agent/report and explicit XML import; local verify passes 63 tests, 236/275 lines covered. Updated vulnerable Sonar scan action to pinned v6 (fd88b7d). Rerun pending; AWS credentials/permissions already configured.
 
 ### Pending
 - [ ] Run `docker compose up --build` once Docker Desktop is running; verify health + Swagger (Docker daemon was not running 2026-11-16)

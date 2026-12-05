@@ -25,5 +25,6 @@ Record only verified changes. Detailed progress and session notes live in `.plan
 - Switched ECR publishing from OIDC to dedicated IAM user credentials in GitHub Secrets; removed OIDC diagnostics and token permission, added configuration/account checks and manual workflow runs. Added a repository-scoped IAM policy and setup guide (2026-12-05). Workflow validated with actionlint; publishing awaits credentials.
 
 ### Fixed
+- Added JaCoCo XML coverage reporting for SonarCloud and upgraded the vulnerable Sonar scanner action to the pinned v6 release. All 63 tests pass with 236/275 application lines covered locally; quality-gate verification pending (2026-12-05).
 - Defaulted AWS publishing to the verified ECR region (`ap-southeast-2`) when no region setting exists, and derived the registry from ECR login instead of a mismatched hardcoded account (2026-12-05).
 - Limited GitHub Actions OIDC write permission to the AWS publishing job to address SonarCloud security rule `githubactions:S8233` (2026-12-05).
