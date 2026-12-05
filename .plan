@@ -7,7 +7,7 @@
 
 - **Last updated:** 2026-12-05 by Codex
 - **Status:** Active development
-- **Current focus:** Upgrade vulnerable libraries to Spring Boot 4.0.10 / Framework 7.0.11, verify scans, and publish to ECR without advanced-feature activation.
+- **Current focus:** Security upgrade and ECR publishing complete; Actions run 47551305643 is successful. Next: deployment verification on EC2/RDS.
 
 ---
 
@@ -78,16 +78,17 @@ EEI6369/                      (= store-management-api project root)
 
 ## 6. Tasks
 ### Ongoing
-- Security upgrade and coverage tests pass; Java Trivy scan clean. Artifact handoff 37e3543 packages tested JAR successfully in run 47551031089. Full image Trivy flags 9 HIGH Alpine findings (BusyBox 1.37.0-r31 -> r32; OpenSSL 3.5.9-r1 -> 3.5.10-r0). Added apk upgrade --no-cache to runtime base; rerun pending. Gate remains enforced; AWS credentials/permissions already configured.
+- (none)
 
 ### Pending
 - [ ] Run `docker compose up --build` once Docker Desktop is running; verify health + Swagger (Docker daemon was not running 2026-11-16)
 - [x] Remote origin added + pushed to main, done 2026-11-16
-- [ ] Confirm `devsecops.yml` passes on GitHub Actions
+- [x] Confirm `devsecops.yml` passes on GitHub Actions: run 47551305643, done 2026-12-05
 - [ ] Deploy to AWS (RDS PostgreSQL private + EC2 with Docker)
 - [ ] Confirm assessment deadline / submission format with user
 
 ### Completed
+- [x] Upgraded vulnerable application dependencies and Alpine runtime packages; 63 tests pass, JaCoCo report generated, SonarCloud gate and enforced Trivy HIGH/CRITICAL scan pass. Image published to ECR in run 47551305643 (2026-12-05), commit fa7e4e3f101f116eadbc3cdefe45ce248839088c.
 - [x] Fixed SonarCloud githubactions:S8233; build/tests/quality gate pass in runs 47512668395 and 47513063335 (2026-12-05).
 - [x] Fixed missing AWS region and replaced incorrect hardcoded registry account with ECR login output (24d8c95); latest run reaches OIDC authentication (2026-12-05).
 - [x] Created `.plan`, done 2026-11-16
@@ -97,13 +98,13 @@ EEI6369/                      (= store-management-api project root)
 ## 7. Known Issues & Bugs
 | ID | Issue | Severity | Status | Notes / workaround |
 |---|---|---|---|---|
-| I7 | Trivy blocks container publishing due to vulnerable application libraries | High | Open | Run 47548972518: Spring Boot 3.3.5, Framework 6.1.14, Tomcat, PostgreSQL 42.7.4 and other dependencies flagged. Includes spring-webmvc CVE-2026-47884 (scanner lists 7.0.9 fix). Requires dependency compatibility review; scan remains enforced. AWS login skipped after failed scan. |
+| I7 | Trivy blocks container publishing due to vulnerable libraries and OS packages | High | Fixed | Upgraded Boot/Framework/Tomcat/JDBC/springdoc and Alpine packages. Run 47551305643: build/tests, SonarCloud, Docker image scan and ECR push all pass; no scan exclusions or relaxed thresholds. |
 | I1 | Docker image / compose not yet run locally | Medium | Open | Docker Desktop daemon not running; CI smoke test also covers it |
 | I2 | No authentication on API | Low | Accepted | Not in requirements; documented in README |
 | I3 | Initial commit blocked: no git identity | Medium | Fixed | Repo-local identity set: Saranga Chamod + GitHub noreply email (keeps personal email private) |
 | I4 | SonarCloud quality gate rejects workflow-wide OIDC write permission | Medium | Fixed | d1b14e6: Actions run 47512668395 build/tests and SonarCloud gate pass; security rating restored to 1. |
-| I5 | AWS publishing region missing and registry account incorrect | Medium | Configuration fixed; ECR execution blocked by I6 | GitHub has no AWS_REGION. AWS console verifies ECR repository inventory-management-system in ap-southeast-2; 24d8c95 uses that default and derives registry from login-ecr output. |
-| I6 | AWS rejects GitHub OIDC token | High | Open; account activation needed | Run 47513756534 diagnostics confirm immutable subject IDs. User copied GitHub-masked repository name (literal ***) into StringEquals trust condition; corrected JSON prepared in docs/aws-oidc-trust-policy.json, not applied. AWS Identity Providers console explicitly reports Feature unavailable, activate advanced features; provider cannot be verified/registered under current account restrictions. Account owner must review activation consequences and correct provider/trust before rerun. No AWS access policies or account plan changed. |
+| I5 | AWS publishing region missing and registry account incorrect | Medium | Fixed | Default region ap-southeast-2 and registry derived from ECR login. Publishing verified in run 47551305643. |
+| I6 | AWS rejects GitHub OIDC token | High | Resolved using IAM user credentials | Identity Providers unavailable without advanced-feature activation, which user declined. Replaced OIDC with approved ECR-only IAM user access keys saved directly in GitHub Secrets. Authentication and ECR push pass in run 47551305643; no account activation required. Obsolete local OIDC policy reference removed during cleanup; Git history retains the previous version. |
 
 ## 8. Technical Decisions
 | Date | Decision | Reason | Alternatives considered |
@@ -125,7 +126,7 @@ EEI6369/                      (= store-management-api project root)
 
 ## 10. Next Steps & Priorities
 1. Start Docker Desktop and run `docker compose up --build -d`; check `/actuator/health` and Swagger UI
-2. Upgrade vulnerable application dependencies identified by Trivy, then rerun publishing and verify AWS login/ECR upload; user and GitHub Secrets setup are complete. Do not activate advanced features.
+2. Use verified image 967618591010.dkr.ecr.ap-southeast-2.amazonaws.com/inventory-management-system:fa7e4e3f101f116eadbc3cdefe45ce248839088c for deployment. Do not activate advanced features.
 3. Provision RDS + EC2 and deploy (README section "AWS deployment considerations")
 
 ## 11. Git & GitHub
@@ -135,7 +136,7 @@ EEI6369/                      (= store-management-api project root)
 - **Orca worktree:** no
 - **Branching / commit conventions:** Author = Saranga Chamod (repo-local, GitHub noreply email). NO Claude co-author trailers (user request)
 - **Push policy:** Push to origin/main authorised by user 2026-11-16; ask for force-push or other branches
-- **Last synced implementation commit:** 24d8c95 (2026-12-05); workflow fixes pushed to origin/main
+- **Last synced implementation commit:** fa7e4e3f101f116eadbc3cdefe45ce248839088c (2026-12-05); successful ECR publishing run 47551305643
 
 ## 12. Related Documentation
 - `docs/ecr-publishing.md`: setup for ECR publishing with access keys and no advanced-feature activation
@@ -146,6 +147,8 @@ EEI6369/                      (= store-management-api project root)
 
 ## 13. Session Log
 <!-- Newest first. One short entry per working session. Older entries go to .plan-archive.md -->
+- **2026-12-05, Codex (cleanup):** removed obsolete docs/aws-oidc-trust-policy.json and its setup-guide reference, plus local temporary validation tools/logs and generated target build output. Kept all test sources, JaCoCo, Maven, Docker and workflow configuration because CI requires them. actionlint passed before removing temporary validator; workflow/test source files unchanged by cleanup. GitHub Actions regenerates build outputs; the published ECR image is unaffected.
+- **2026-12-05, Codex (security/publishing completion):** migrated Boot 3.3.5 to 4.0.10 / Framework 7.0.11 (Java 17 retained), Tomcat 11.0.29, PostgreSQL JDBC 42.7.15, springdoc 3.0.3; adapted API/test configuration. All 63 tests pass and added timestamp assertions pass; local Trivy Java archive scan has zero fixable HIGH/CRITICAL findings. Added JaCoCo XML import and pinned patched Sonar scanner v6; quality gate passes. CI packages exact tested JAR via artifact handoff; Alpine packages refreshed with apk upgrade. Final run https://github.com/SarangaChamod/inventory-management-system/actions/runs/47551305643 is Success for both jobs; enforced container scan, AWS authentication, account verification, ECR login and image push all pass. Published full commit tag fa7e4e3f101f116eadbc3cdefe45ce248839088c to verified ECR repository. No advanced features activated, scan suppressions added, or credentials written to project files.
 - **2026-12-05, Codex (ECR alternative):** replaced role/OIDC authentication with explicit GitHub access-key secrets; removed OIDC debug step/token permission; added missing-secret errors, expected-account check, manual trigger, and least-privilege ECR policy/setup guide. Image scan remains mandatory and precedes AWS credential configuration. actionlint passed; JSON policy parsed successfully. Keys are not present in source and AWS account settings were not changed. Publishing awaits user credential setup.
 - **2026-12-05, Codex:** fixed sole SonarCloud vulnerability githubactions:S8233 by restricting OIDC write permission to AWS job (d1b14e6); build/tests/gate pass. Fixed missing region (verified ap-southeast-2 in AWS console) and mismatched hardcoded registry account using ECR login output (24d8c95). Both pushed to main under standing authorisation. Latest run 47513063335 passes build/tests/SonarCloud but AWS login fails with web identity token validation error; role trust correctly names repo/main and sts.amazonaws.com. Publishing not verified; needs AWS identity-provider / role-secret check. No AWS access policies changed. Current pipeline uses SonarCloud + ECR, superseding original GHCR design.
 - **2026-11-16, Claude Opus 5.5:** user deleted old repo + .git and recreated GitHub repo; set repo-local identity again, committed "first commit" (121f3fb) without Claude co-author, pushed main | result: push OK | next: check Actions run, docker compose test, AWS deploy

@@ -46,8 +46,6 @@ The resulting image is:
 
 Access keys are persistent credentials: rotate them periodically, keep access
 limited to this publisher, and revoke them when the workflow no longer needs them.
-The previous `aws-oidc-trust-policy.json` is a historical reference and is not
-required for this authentication method.
 
 ## References
 
