@@ -47,9 +47,11 @@ jobs:
           ls -la .scannerwork/ || true
           find . -name "report-task.txt" || true
 
-      - name: SonarCloud Quality Gate
+      - name: SonarQube Quality Gate
         uses: SonarSource/sonarqube-quality-gate-action@7a5fffe8e523c40e0c740b6bc2712ab503e52efa
-        timeout-minutes: 5
+        with:
+          scanMetadataReportFile: target/sonar/report-task.txt
+          pollingTimeoutSec: 300
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
