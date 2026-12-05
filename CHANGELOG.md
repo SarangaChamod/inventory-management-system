@@ -23,3 +23,4 @@ Record only verified changes. Detailed progress and session notes live in `.plan
 ### Changed
 
 ### Fixed
+- Limited GitHub Actions OIDC write permission to the AWS publishing job to address SonarCloud security rule `githubactions:S8233` (2026-12-05).

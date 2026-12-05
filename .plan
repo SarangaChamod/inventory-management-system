@@ -5,9 +5,9 @@
 > Edit surgically. Never delete history; move old entries to `.plan-archive.md` instead.
 > Never put secrets, tokens or passwords in this file.
 
-- **Last updated:** 2026-11-16 by Claude Opus 5.5 (Claude Code)
+- **Last updated:** 2026-12-05 by Codex
 - **Status:** Active development
-- **Current focus:** v1.0.0 implemented and tests pass; next: Docker verification, GitHub remote (awaiting permission), AWS deployment
+- **Current focus:** Fix GitHub Actions SonarCloud security gate failure, then verify the pipeline through ECR publishing.
 
 ---
 
@@ -78,7 +78,7 @@ EEI6369/                      (= store-management-api project root)
 
 ## 6. Tasks
 ### Ongoing
-- (none)
+- Limit OIDC write permission to the AWS publishing job (SonarCloud githubactions:S8233); verify and push to main under standing authorisation, then monitor Actions.
 
 ### Pending
 - [ ] Run `docker compose up --build` once Docker Desktop is running; verify health + Swagger (Docker daemon was not running 2026-11-16)
@@ -98,6 +98,7 @@ EEI6369/                      (= store-management-api project root)
 | I1 | Docker image / compose not yet run locally | Medium | Open | Docker Desktop daemon not running; CI smoke test also covers it |
 | I2 | No authentication on API | Low | Accepted | Not in requirements; documented in README |
 | I3 | Initial commit blocked: no git identity | Medium | Fixed | Repo-local identity set: Saranga Chamod + GitHub noreply email (keeps personal email private) |
+| I4 | SonarCloud quality gate rejects workflow-wide OIDC write permission | Medium | Fix implemented; CI verification pending | API confirms sole failed condition is new_security_rating=3; issue githubactions:S8233 at devsecops.yml:14. Moved id-token: write to docker-security-publish only. |
 
 ## 8. Technical Decisions
 | Date | Decision | Reason | Alternatives considered |
@@ -136,6 +137,7 @@ EEI6369/                      (= store-management-api project root)
 
 ## 13. Session Log
 <!-- Newest first. One short entry per working session. Older entries go to .plan-archive.md -->
+- **2026-12-05, Codex:** investigated failed Actions run 47512160839 via GitHub and SonarCloud APIs; sole vulnerability githubactions:S8233 requests moving workflow-wide write permission to job level. Restricted OIDC permission to AWS/ECR job; diff whitespace checks pass. CI verification pending. Current pipeline uses SonarCloud and AWS ECR (supersedes original GHCR design).
 - **2026-11-16, Claude Opus 5.5:** user deleted old repo + .git and recreated GitHub repo; set repo-local identity again, committed "first commit" (121f3fb) without Claude co-author, pushed main | result: push OK | next: check Actions run, docker compose test, AWS deploy
 - **2026-11-16, Claude Opus 5.5:** set repo-local git identity (noreply email), initial commit edc3f50, added origin SarangaChamod/inventory-management-system, pushed main | result: push OK; Actions status not checked (repo not publicly readable, gh not logged in) | next: check Actions run, docker compose test, AWS deploy
 - **2026-11-16, Claude Opus 5.5:** implemented full Store Management API from user spec (code, tests, Docker, compose, CI, docs), Maven wrapper, git init | files: src/**, pom.xml, Dockerfile, docker-compose.yml, .github/workflows/devsecops.yml, README.md | result: `mvn verify` 63/63 tests pass; Docker not run (daemon off) | next: docker compose run, GitHub remote (ask), AWS deploy
