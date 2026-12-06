@@ -74,8 +74,8 @@ management:
 
 info:
   app:
-    name: Store Management API
-    description: Store Management REST API for products, categories and inventory
+    name: Inventory Management System
+    description: Inventory Management System REST API for products, categories and inventory
     version: "@project.version@"
 
 springdoc:
