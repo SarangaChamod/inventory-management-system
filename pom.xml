@@ -12,10 +12,10 @@
     </parent>
 
     <groupId>com.store</groupId>
-    <artifactId>store-management-api</artifactId>
+    <artifactId>inventory-management-system</artifactId>
     <version>1.0.0</version>
-    <name>store-management-api</name>
-    <description>Store Management REST API (Spring Boot, PostgreSQL, Docker, AWS EC2 + RDS)</description>
+    <name>inventory-management-system</name>
+    <description>Inventory Management System REST API (Spring Boot, PostgreSQL, Docker, AWS EC2 + RDS)</description>
 
     <properties>
         <java.version>17</java.version>
@@ -91,7 +91,7 @@
     </dependencies>
 
     <build>
-        <finalName>store-management-api</finalName>
+        <finalName>inventory-management-system</finalName>
         <plugins>
             <plugin>
                 <groupId>org.jacoco</groupId>
