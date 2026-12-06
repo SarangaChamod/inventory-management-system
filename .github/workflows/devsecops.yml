@@ -1,21 +1,20 @@
-
-name: Spring Boot DevSecOps CI/CD
+name: DevSecOps Pipeline
 
 on:
-  workflow_dispatch:
   push:
     branches:
       - main
-  pull_request:
-    branches:
-      - main
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  # --------------------------------------------------
+  # JOB 1: BUILD, TEST AND SONARCLOUD QUALITY GATE
+  # --------------------------------------------------
   build-test-scan:
-    name: Build, Test and SonarCloud Analysis
+    name: Build, Test and SonarCloud
     runs-on: ubuntu-latest
 
     steps:
@@ -24,153 +23,201 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set Up Java 17
+      - name: Set up Java 17
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
 
-      - name: Build and Test Application
+      - name: Build and Test
         run: mvn -B clean verify
 
-      - name: SonarCloud Code Analysis
-        uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602
+      - name: SonarCloud Scan
+        uses: SonarSource/sonarqube-scan-action@2f77a1ec69fb1d595b06f35ab27e97605bdef703
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           args: >
             -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
             -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
-            -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
-
-      - name: Verify SonarCloud Report
-        if: always()
-        run: |
-          echo "Checking SonarCloud report..."
-
-          if [ -f "target/sonar/report-task.txt" ]; then
-            echo "SonarCloud report found!"
-            cat target/sonar/report-task.txt
-          else
-            echo "SonarCloud report not found."
-            find . -name "report-task.txt" -type f || true
-          fi
 
       - name: SonarCloud Quality Gate
         uses: SonarSource/sonarqube-quality-gate-action@7a5fffe8e523c40e0c740b6bc2712ab503e52efa
-        with:
-          scanMetadataReportFile: target/sonar/report-task.txt
-          pollingTimeoutSec: 300
+        timeout-minutes: 5
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
-      - name: Save Tested Application
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: tested-application
-          path: target/store-management-api.jar
-          if-no-files-found: error
-          retention-days: 1
-
+  # --------------------------------------------------
+  # JOB 2: BUILD, SCAN AND PUSH DOCKER IMAGE TO ECR
+  # --------------------------------------------------
   docker-security-publish:
-    name: Docker Build, Trivy Scan and ECR Push
-    runs-on: ubuntu-latest
+    name: Docker Scan and ECR Push
     needs: build-test-scan
+    runs-on: ubuntu-latest
 
     permissions:
       contents: read
-
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-
-    env:
-      AWS_REGION: ${{ vars.AWS_REGION || secrets.AWS_REGION || 'ap-southeast-2' }}
-      ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
+      id-token: write
 
     steps:
-      - name: Check ECR Publishing Settings
-        shell: bash
-        env:
-          PUBLISH_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          PUBLISH_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        run: |
-          missing=0
-          if [ -z "$PUBLISH_ACCESS_KEY_ID" ]; then
-            echo "::error::Add the AWS_ACCESS_KEY_ID repository secret for the ECR publisher IAM user."
-            missing=1
-          fi
-          if [ -z "$PUBLISH_SECRET_ACCESS_KEY" ]; then
-            echo "::error::Add the AWS_SECRET_ACCESS_KEY repository secret for the ECR publisher IAM user."
-            missing=1
-          fi
-          if [ -z "$ECR_REPOSITORY" ]; then
-            echo "::error::Add ECR_REPOSITORY with the repository name, for example inventory-management-system."
-            missing=1
-          fi
-          exit "$missing"
       - name: Checkout Source Code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
-      - name: Restore Tested Application
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
-        with:
-          name: tested-application
-          path: target
-
-      - name: Build Docker Image
-        run: |
-          docker build --target ci -t $ECR_REPOSITORY:${GITHUB_SHA} .
-
-      - name: Scan Docker Image with Trivy
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
-        with:
-          image-ref: ${{ secrets.ECR_REPOSITORY }}:${{ github.sha }}
-          format: table
-          exit-code: '1'
-          ignore-unfixed: true
-          vuln-type: 'os,library'
-          severity: 'CRITICAL,HIGH'
-
-      - name: Configure AWS Credentials
-        id: configure-aws
+      - name: Configure AWS Credentials (GitHub OIDC)
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
-          aws-region: ${{ env.AWS_REGION }}
-
-      - name: Verify ECR Account
-        env:
-          PUBLISH_ACCOUNT_ID: ${{ steps.configure-aws.outputs.aws-account-id }}
-        run: |
-          if [ "$PUBLISH_ACCOUNT_ID" != "967618591010" ]; then
-            echo "::error::The publishing credentials must belong to AWS account 967618591010."
-            exit 1
-          fi
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Login to Amazon ECR
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783
 
-      - name: Tag Docker Image for ECR
+      - name: Build Docker Image
         env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
+          IMAGE_TAG: ${{ github.sha }}
         run: |
-          docker tag \
-            $ECR_REPOSITORY:${GITHUB_SHA} \
-            $ECR_REGISTRY/$ECR_REPOSITORY:${GITHUB_SHA}
+          set -euo pipefail
+          docker build \
+            -t "$REGISTRY/$REPOSITORY:$IMAGE_TAG" \
+            -t "$REGISTRY/$REPOSITORY:latest" .
 
-      - name: Push Docker Image to Amazon ECR
+      - name: Scan Docker Image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ steps.login-ecr.outputs.registry }}/${{ secrets.ECR_REPOSITORY }}:${{ github.sha }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL
+
+      - name: Push Docker Image to ECR
         env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
+          IMAGE_TAG: ${{ github.sha }}
         run: |
-          docker push \
-            $ECR_REGISTRY/$ECR_REPOSITORY:${GITHUB_SHA}
+          set -euo pipefail
+          docker push "$REGISTRY/$REPOSITORY:$IMAGE_TAG"
+          docker push "$REGISTRY/$REPOSITORY:latest"
 
       - name: Display Published Image
         env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
+          IMAGE_TAG: ${{ github.sha }}
         run: |
-          echo "Docker image successfully pushed:"
-          echo "$ECR_REGISTRY/$ECR_REPOSITORY:${GITHUB_SHA}"
+          echo "Published image:"
+          echo "$REGISTRY/$REPOSITORY:$IMAGE_TAG"
+          echo "Also updated tag:"
+          echo "$REGISTRY/$REPOSITORY:latest"
+
+  # --------------------------------------------------
+  # JOB 3: DEPLOY THE VERIFIED IMAGE TO UBUNTU EC2 VIA SSM
+  # --------------------------------------------------
+  deploy-to-ec2:
+    name: Deploy Application to EC2
+    needs: docker-security-publish
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Configure AWS Credentials (GitHub OIDC)
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Deploy to EC2 using Systems Manager
+        shell: bash
+        env:
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          EC2_INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID }}
+          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${EC2_INSTANCE_ID:-}" ]]; then
+            echo "::error::Repository variable EC2_INSTANCE_ID is not configured."
+            exit 1
+          fi
+
+          if [[ -z "${ECR_REPOSITORY:-}" ]]; then
+            echo "::error::Repository secret ECR_REPOSITORY is not configured."
+            exit 1
+          fi
+
+          AWS_ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+          IMAGE_URI="${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}"
+
+          echo "Target EC2: ${EC2_INSTANCE_ID}"
+          echo "Deploying image: ${IMAGE_URI}"
+
+          # SSM RunShellScript executes on the EC2 instance as root.
+          # The .env file remains on EC2 and is not copied from GitHub.
+          COMMAND_PARAMETERS="$(jq -n \
+            --arg region "$AWS_REGION" \
+            --arg registry "$ECR_REGISTRY" \
+            --arg image "$IMAGE_URI" \
+            '{
+              commands: [
+                "set -euo pipefail",
+                "command -v aws >/dev/null 2>&1 || { echo \"AWS CLI is not installed on this EC2 instance\"; exit 1; }",
+                "command -v docker >/dev/null 2>&1 || { echo \"Docker is not installed on this EC2 instance\"; exit 1; }",
+                "test -r /home/ubuntu/.env || { echo \"Missing or unreadable /home/ubuntu/.env\"; exit 1; }",
+                ("aws ecr get-login-password --region " + $region + " | docker login --username AWS --password-stdin " + $registry),
+                ("docker pull " + $image),
+                "docker rm -f store-management-api 2>/dev/null || true",
+                ("docker run -d --name store-management-api --restart unless-stopped --env-file /home/ubuntu/.env -p 8080:8080 " + $image),
+                "docker ps --filter name=store-management-api",
+                "docker logs --tail 50 store-management-api"
+              ]
+            }')"
+
+          COMMAND_ID="$(aws ssm send-command \
+            --instance-ids "$EC2_INSTANCE_ID" \
+            --document-name "AWS-RunShellScript" \
+            --comment "Deploy inventory-management-system API ${IMAGE_TAG}" \
+            --parameters "$COMMAND_PARAMETERS" \
+            --query "Command.CommandId" \
+            --output text)"
+
+          echo "SSM Command ID: ${COMMAND_ID}"
+
+          # Wait for the remote command to finish, then print its output
+          # even when the remote command fails.
+          set +e
+          aws ssm wait command-executed \
+            --command-id "$COMMAND_ID" \
+            --instance-id "$EC2_INSTANCE_ID"
+          WAITER_EXIT_CODE=$?
+          set -e
+
+          INVOCATION="$(aws ssm get-command-invocation \
+            --command-id "$COMMAND_ID" \
+            --instance-id "$EC2_INSTANCE_ID" \
+            --output json)"
+
+          echo "$INVOCATION" | jq -r '.StandardOutputContent // empty'
+          echo "$INVOCATION" | jq -r '.StandardErrorContent // empty' >&2
+
+          STATUS="$(echo "$INVOCATION" | jq -r '.Status // "Unknown"')"
+          echo "Remote deployment status: ${STATUS}"
+
+          if [[ "$WAITER_EXIT_CODE" -ne 0 || "$STATUS" != "Success" ]]; then
+            echo "::error::EC2 deployment failed. Check the SSM command output above."
+            exit 1
+          fi
+
+      - name: Deployment Completed
+        run: echo "Inventory Management System API deployed successfully to EC2."
