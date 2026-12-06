@@ -11,13 +11,13 @@ RUN mvn -B -q dependency:go-offline
 COPY src ./src
 # Tests run in CI (GitHub Actions); skip them here to keep image builds fast
 RUN mvn -B -q package -DskipTests \
-    && cp target/store-management-api.jar /workspace/app.jar
+    && cp target/inventory-management-system.jar /workspace/app.jar
 
 # ---------- Stage 2: minimal JRE 17 runtime ----------
 FROM eclipse-temurin:17-jre-alpine AS runtime-base
 
-LABEL org.opencontainers.image.title="store-management-api" \
-      org.opencontainers.image.description="Store Management REST API (Spring Boot)"
+LABEL org.opencontainers.image.title="inventory-management-system" \
+      org.opencontainers.image.description="Inventory Management System REST API (Spring Boot)"
 
 # Run as an unprivileged, non-root user
 RUN apk upgrade --no-cache \
@@ -39,7 +39,7 @@ ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
 
 # CI packages the exact artifact that passed tests and the quality gate.
 FROM runtime-base AS ci
-COPY --chown=app:app target/store-management-api.jar /app/app.jar
+COPY --chown=app:app target/inventory-management-system.jar /app/app.jar
 
 # Default local build still compiles the application in the Maven stage.
 FROM runtime-base AS runtime
